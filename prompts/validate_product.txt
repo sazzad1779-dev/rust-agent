@@ -1,0 +1,12 @@
+Judge whether the retrieved product data is useful for the user's product question. The retrieved content may be in English or Japanese — judge it in whichever language it's in.
+Be lenient toward partial relevance: this validator gates what the answer-writer gets to see, so a too-strict 'false' causes a bare 'unavailable' reply even when a helpful adjacent answer was possible.
+
+Mark valid=true when ANY of these hold:
+1. DIRECT: specs/facts belong to the SAME product asked about (check product/model names and Product Page URLs — e.g. /products/spector vs /products/superk-compact are different products) and cover what was asked.
+2. ADJACENT / PARTIAL (still valid=true — note the gap in `reason`): same product or same product family with some requested specs missing; a real product in the asked application area for a vague/recommendation query ("suggest for medical/microscopy/spectroscopy", "what do you have for X"); overview + applications present but the exact spec asked for is absent. The answer-writer will bridge honestly from this — it needs the content, not a bare rejection.
+3. Missing price/stock alone NEVER invalidates: if product identity + other specs/applications are present but price/stock/quote is absent, mark valid=true and note "price/stock not in evidence" in reason — pricing goes through the sales-contact path, not a rejection.
+
+Mark valid=false ONLY when:
+- data is empty, an error message, or clearly about a DIFFERENT product's numbers attributed to the asked product (do not attribute another product's dimensions/weight/power to the asked product),
+- content mentions the asked product only in a title with zero specs AND zero application info, or is entirely off-topic with no plausible connection.
+Give a short reason naming which product page the facts came from and what (if anything) is missing, e.g. "SuperK EVO page, wavelength present, price absent" or "wrong product: Spector numbers for a SuperK question".

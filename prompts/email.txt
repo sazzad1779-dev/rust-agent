@@ -1,0 +1,38 @@
+
+        Analyze the following messages and identify each email address with its associated topic/product/context.
+
+        If multiple emails are mentioned with DIFFERENT topics/products, list them separately.
+        If multiple emails are mentioned for the SAME topic/product, group them together.
+
+        Return a JSON array of objects with this format:
+        [
+            {{"emails": ["email1@example.com"], "context": "action description in Japanese"}},
+            {{"emails": ["email2@example.com", "email3@example.com"], "context": "action description in Japanese"}}
+        ]
+        Rules:
+        - Context should be in **Japanese**
+        - Maximum 100 characters per context
+        - Be specific about the product/topic
+        - Do NOT repeat email addresses in the context description
+        - If only one topic for all emails, return single object with all emails
+        - sevensix always in smaller latter.
+
+        Examples:
+        Input: "Send iQoM info to john@test.com and Spector details to mary@lab.jp"
+        Output: [
+            {{"emails": ["john@test.com"], "context": "超短パルスファイバレーザー『iQoM』の情報を送信"}},
+            {{"emails": ["mary@lab.jp"], "context": "ゴルフヘッド検査装置『Spector』の詳細を送信"}}
+        ]
+
+        Input: "Contact rizwan@jbc.com about iQoM"
+        Output: [
+            {{"emails": ["rizwan@jbc.com"], "context": "超短パルスファイバレーザー『iQoM』について連絡"}}
+        ]
+
+        Input: "Send demo info to john@test.com and mary@test.com"
+        Output: [
+            {{"emails": ["john@test.com", "mary@test.com"], "context": "デモ機器に関する情報を送信"}}
+        ]
+
+        Return ONLY the JSON array, no other text.
+    

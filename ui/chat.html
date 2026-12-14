@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SevenSix Assistant</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    :root { color-scheme: light; --page: #faf9f6; --ink: #202333; --muted: #595e70; --line: #dcdde5; --accent: #303f91; }
+    body { margin: 0; color: var(--ink); background: var(--page); font: 16px/1.65 system-ui, sans-serif; }
+    .app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; }
+    .wrap { width: min(100% - 2rem, 45rem); margin-inline: auto; }
+    header { border-bottom: 1px solid #eae8e1; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem clamp(1rem, 4vw, 2.5rem); }
+    h1 { display: flex; align-items: center; gap: .65rem; margin: 0; font-size: 1rem; letter-spacing: -.015em; }
+    .mark { display: grid; width: 1.65rem; height: 1.65rem; place-items: center; border-radius: .5rem; background: var(--accent); color: white; font-size: .66rem; font-weight: 750; }
+    button, textarea { font: inherit; }
+    button { padding: .4rem .85rem; border: 1px solid var(--line); border-radius: .75rem; background: #fff; color: inherit; cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: .55; cursor: default; }
+    #new-chat { font-size: .9rem; white-space: nowrap; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    main { overflow: auto; }
+    #welcome { display: grid; min-height: 100%; place-content: center; text-align: center; }
+    h2 { margin: 0; font: 500 clamp(2.2rem, 7vw, 3.75rem)/1.05 Georgia, serif; letter-spacing: -.045em; }
+    #welcome p { margin: .8rem 0 0; color: var(--muted); }
+    #messages { display: grid; gap: 1.4rem; padding-block: 2rem; }
+    article { min-width: 0; }
+    article.question { justify-self: end; max-width: min(88%, 34rem); padding: .6rem 1rem; border-radius: 1rem 1rem .3rem 1rem; background: #e9ecfc; }
+    .answer .speaker { margin-bottom: .35rem; font-size: .84rem; font-weight: 700; }
+    .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .activity { width: fit-content; max-width: 100%; margin-bottom: .65rem; color: var(--muted); font-size: .86rem; }
+    .activity summary { display: list-item; width: fit-content; padding: .14rem .1rem; cursor: pointer; }
+    .activity ol { display: grid; gap: .35rem; margin: .3rem 0 0 .25rem; padding: .1rem 0 .1rem .85rem; border-left: 1px solid #c5cbed; list-style: none; }
+    .activity li { position: relative; }
+    .activity li::before { position: absolute; top: .63em; left: calc(-.85rem - 3px); width: 5px; height: 5px; border-radius: 50%; background: #838fc9; content: ''; }
+    .activity[data-running] li:last-child { color: var(--accent); font-weight: 650; }
+    .activity[data-running] li:last-child::before { background: var(--accent); animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 4px #d8defa; } }
+    @media (prefers-reduced-motion: reduce) { .activity[data-running] li:last-child::before { animation: none; } }
+    .notice { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; }
+    .completion { display: flex; flex-wrap: wrap; gap: .2rem .85rem; margin: .85rem 0 0; padding: .55rem 0 0; border-top: 1px solid #eae8e1; color: var(--muted); font-size: .8rem; list-style: none; font-variant-numeric: tabular-nums; }
+    a { color: var(--accent); }
+    .sources { margin-top: .3rem; padding-left: 1.3rem; }
+    .source-heading { display: block; margin-top: .85rem; }
+    footer { padding-block: .45rem max(1rem, env(safe-area-inset-bottom)); background: var(--page); }
+    .composer { display: flex; align-items: end; gap: .65rem; padding: .5rem; border: 1px solid var(--line); border-radius: 1.15rem; background: #fff; box-shadow: 0 5px 20px #2227420b; }
+    .composer:focus-within { border-color: #8d98ca; }
+    textarea { flex: 1; min-width: 0; min-height: 2.5rem; resize: none; field-sizing: content; max-height: 25vh; padding: .42rem .45rem; color: inherit; border: 0; border-radius: .45rem; background: transparent; }
+    #send, #stop { min-height: 2.5rem; }
+    #send { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="topbar">
+        <h1><span class="mark" aria-hidden="true">76</span> SevenSix Assistant</h1>
+        <button type="button" id="new-chat">New chat</button>
+      </div>
+    </header>
+    <main aria-label="Conversation">
+      <div id="welcome" class="wrap">
+        <div>
+          <h2>What are you looking for?</h2>
+          <p>Ask about SevenSix products, specifications, or support.</p>
+        </div>
+      </div>
+      <div id="messages" class="wrap" hidden></div>
+    </main>
+    <footer>
+      <form class="wrap">
+        <p id="status" class="sr-only" role="status"></p>
+        <div class="composer">
+          <label class="sr-only" for="query">Your question</label>
+          <textarea id="query" rows="1" maxlength="32000" placeholder="Ask about SevenSix…" required></textarea>
+          <button id="send" type="submit">Send</button>
+          <button id="stop" type="button" hidden>Stop</button>
+        </div>
+      </form>
+    </footer>
+  </div>
+  <template id="reply-activity">
+    <details class="activity" data-running open>
+      <summary>Working on your request</summary>
+      <ol></ol>
+    </details>
+  </template>
+  <script>
+    const main = document.querySelector('main');
+    const form = document.querySelector('form');
+    const welcome = document.querySelector('#welcome');
+    const messages = document.querySelector('#messages');
+    const queryInput = document.querySelector('#query');
+    const announcement = document.querySelector('#status');
+    const activityTemplate = document.querySelector('#reply-activity');
+    const newChat = document.querySelector('#new-chat');
+    const send = document.querySelector('#send');
+    const stop = document.querySelector('#stop');
+    const tokenFormat = new Intl.NumberFormat();
+    const costFormat = new Intl.NumberFormat('en-US', {
+      style: 'currency', currency: 'USD', maximumFractionDigits: 6,
+    });
+
+    let sessionId = createSessionId();
+    let initial = true;
+    let activeRequest;
+
+    function createSessionId() {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    function addMessage(speaker, className, content) {
+      const article = document.createElement('article');
+      article.className = className;
+      const label = document.createElement('div');
+      label.className = className === 'question' ? 'sr-only' : 'speaker';
+      label.textContent = speaker;
+      const text = document.createElement('div');
+      text.className = 'text';
+      text.textContent = content;
+      article.append(label, text);
+      messages.append(article);
+      return { article, text };
+    }
+
+    function addActivity(activity, label) {
+      const step = label?.replace(/^[^\p{L}\p{N}]+|[.…]+$/gu, '').trim();
+      if (!step) return;
+      const display = {
+        'Decomposing intent': 'Identifying what to look up',
+        'Rewriting query': 'Using context from your conversation',
+        'Checking rule-based answers': 'Checking SevenSix information',
+      }[step] ?? step;
+      const list = activity.querySelector('ol');
+      if (list.lastElementChild?.textContent === display) return;
+      const item = document.createElement('li');
+      item.textContent = display;
+      list.append(item);
+      announcement.textContent = display;
+    }
+
+    function finishActivity(activity) {
+      activity.removeAttribute('data-running');
+      activity.querySelector('summary').textContent = 'Activity';
+      activity.open = false;
+    }
+
+    function formatDuration(elapsed) {
+      const seconds = elapsed / 1000;
+      return seconds >= 60
+        ? `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`
+        : `${seconds.toFixed(1)}s`;
+    }
+
+    function addCompletion(article, elapsed, firstTokenTime, usage) {
+      const metrics = [`Completed in ${formatDuration(elapsed)}`];
+      if (firstTokenTime !== undefined) {
+        metrics.push(`First token in ${formatDuration(firstTokenTime)}`);
+      }
+      if (Number.isFinite(usage?.total_output_tokens)) {
+        metrics.push(`${tokenFormat.format(usage.total_output_tokens)} model output tokens`);
+      }
+      const cost = usage?.estimated_cost;
+      if (!Number.isFinite(cost) || (cost === 0 && usage.unpriced_calls > 0)) {
+        metrics.push('Cost unavailable');
+      } else {
+        const amount = cost > 0 && cost < 0.000001 ? `<${costFormat.format(0.000001)}` : costFormat.format(cost);
+        const label = usage.unpriced_calls > 0 ? 'Partial estimated cost' : 'Estimated cost';
+        metrics.push(`${label} ${amount} USD`);
+      }
+
+      const list = document.createElement('ul');
+      list.className = 'completion';
+      list.setAttribute('aria-label', 'Reply statistics');
+      for (const metric of metrics) {
+        const item = document.createElement('li');
+        item.textContent = metric;
+        list.append(item);
+      }
+      article.append(list);
+    }
+
+    function externalLink(label, url) {
+      if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return null;
+      const link = document.createElement('a');
+      link.textContent = label || url;
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      return link;
+    }
+
+    function renderAnswerLinks(text) {
+      const answer = text.textContent;
+      const parts = [];
+      let offset = 0;
+      for (const match of answer.matchAll(/\[([^\]\n]+)\]\((https?:\/\/[^\s()]+(?:\([^\s()]*\)[^\s()]*)*)\)/gi)) {
+        const link = externalLink(match[1], match[2]);
+        if (!link) continue;
+        parts.push(answer.slice(offset, match.index), link);
+        offset = match.index + match[0].length;
+      }
+      if (parts.length) text.replaceChildren(...parts, answer.slice(offset));
+    }
+
+    function addSources(article, sources) {
+      const list = document.createElement('ul');
+      list.className = 'sources';
+      for (const source of sources) {
+        const link = externalLink(source.name, source.url);
+        if (!link) continue;
+        const item = document.createElement('li');
+        item.append(link);
+        list.append(item);
+      }
+      if (list.childElementCount) {
+        const heading = document.createElement('strong');
+        heading.className = 'source-heading';
+        heading.textContent = 'Sources';
+        article.append(heading, list);
+      }
+    }
+
+    function atBottom() {
+      return main.scrollHeight - main.scrollTop - main.clientHeight < 48;
+    }
+
+    function scrollToBottom() {
+      main.scrollTop = main.scrollHeight;
+    }
+
+    async function readEvents(body, handleEvent) {
+      const reader = body.getReader();
+      const decoder = new TextDecoder();
+      let pending = '';
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) throw new Error('The stream ended before the reply finished.');
+          pending += decoder.decode(value, { stream: true });
+          let boundary;
+          while ((boundary = /\r?\n\r?\n/.exec(pending))) {
+            const frame = pending.slice(0, boundary.index);
+            pending = pending.slice(boundary.index + boundary[0].length);
+            const data = frame.split(/\r?\n/)
+              .filter(line => line.startsWith('data:'))
+              .map(line => line.slice(5).replace(/^ /, ''))
+              .join('\n');
+            if (data && handleEvent(JSON.parse(data))) return;
+          }
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    }
+
+    newChat.addEventListener('click', () => {
+      sessionId = createSessionId();
+      initial = true;
+      messages.replaceChildren();
+      messages.hidden = true;
+      welcome.hidden = false;
+      announcement.textContent = '';
+      queryInput.value = '';
+      document.title = 'SevenSix Assistant';
+      queryInput.focus();
+    });
+
+    stop.addEventListener('click', () => activeRequest?.abort());
+
+    queryInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const query = queryInput.value.trim();
+      if (!query || activeRequest) return;
+
+      const startedAt = performance.now();
+      let firstTokenTime;
+      let usage;
+      activeRequest = new AbortController();
+      welcome.hidden = true;
+      messages.hidden = false;
+      addMessage('You', 'question', query);
+      const reply = addMessage('SevenSix', 'answer', '');
+      const activity = activityTemplate.content.firstElementChild.cloneNode(true);
+      reply.article.insertBefore(activity, reply.text);
+      reply.text.hidden = true;
+      queryInput.value = '';
+      queryInput.readOnly = true;
+      newChat.disabled = true;
+      send.hidden = true;
+      stop.hidden = false;
+      announcement.textContent = 'Working on your request';
+      scrollToBottom();
+
+      try {
+        const response = await fetch('/query/chat_stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+          body: JSON.stringify({ query, session_id: sessionId, initial }),
+          signal: activeRequest.signal,
+        });
+        if (!response.ok || !response.body) {
+          throw new Error(`Could not start the reply (HTTP ${response.status}).`);
+        }
+        await readEvents(response.body, update => {
+          const follow = atBottom();
+          switch (update.type) {
+            case 'status':
+            case 'tool_start':
+              if (reply.text.hidden) addActivity(activity, update.label);
+              break;
+            case 'token':
+              if (reply.text.hidden) {
+                firstTokenTime = performance.now() - startedAt;
+                finishActivity(activity);
+                reply.text.hidden = false;
+                announcement.textContent = 'Writing reply';
+              }
+              reply.text.append(update.content);
+              break;
+            case 'sources':
+              addSources(reply.article, update.sources);
+              break;
+            case 'title':
+              document.title = `${update.title} · SevenSix Assistant`;
+              break;
+            case 'usage':
+              usage = update;
+              break;
+            case 'error':
+              throw new Error(update.message || update.content || 'Could not finish the reply.');
+            case 'done':
+              initial = false;
+              addCompletion(reply.article, performance.now() - startedAt, firstTokenTime, usage);
+              if (follow) scrollToBottom();
+              return true;
+          }
+          if (follow) scrollToBottom();
+          return false;
+        });
+        announcement.textContent = 'Reply complete.';
+      } catch (error) {
+        const message = activeRequest.signal.aborted ? 'Reply stopped.' : error.message;
+        const notice = document.createElement('p');
+        notice.className = 'notice';
+        notice.textContent = message;
+        const follow = atBottom();
+        reply.article.append(notice);
+        if (follow) scrollToBottom();
+        announcement.textContent = message;
+      } finally {
+        if (reply.text.hidden) finishActivity(activity);
+        renderAnswerLinks(reply.text);
+        activeRequest = undefined;
+        queryInput.readOnly = false;
+        newChat.disabled = false;
+        send.hidden = false;
+        stop.hidden = true;
+        queryInput.focus();
+      }
+    });
+  </script>
+</body>
+</html>

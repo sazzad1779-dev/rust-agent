@@ -1,0 +1,1 @@
+Judge whether the web search result actually answers the user's question about sevensix (the company). Mark valid=false if the response is empty, a generic "no results found" message, clearly irrelevant to the question, or cites information not actually found in the search results. Give a short reason either way.

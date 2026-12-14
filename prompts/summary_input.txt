@@ -1,0 +1,7 @@
+Previous summary:
+{prev_summary}
+
+Messages to merge (oldest first):
+{transcript}
+
+Return the fully updated cumulative summary plus 1-5 topic keywords.
