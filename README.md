@@ -6,15 +6,15 @@ Rust port of the rust public assistant. It uses Rig with one OpenAI Responses mo
 
 Install Rust 1.97.1 or later. Set these environment variables before running `cargo run`:
 
-| Variable | Value |
-| --- | --- |
-| `OPENAI_API_KEY` | OpenAI key for the Responses API and Weaviate's OpenAI vectorizer |
-| `OPENAI_MODEL` | Defaults to `gpt-6-luna` |
-| `DATABASE_URL` | PostgreSQL connection URL with read access to `agent.products` and `agent.product_records` and write access to `public_agent` |
+| Variable              | Value                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENAI_API_KEY`    | OpenAI key for the Responses API and Weaviate's OpenAI vectorizer                                                                                     |
+| `OPENAI_MODEL`      | Defaults to `gpt-6-luna`                                                                                                                            |
+| `DATABASE_URL`      | PostgreSQL connection URL with read access to `agent.products` and `agent.product_records` and write access to `public_agent`                   |
 | `WEAVIATE_GRPC_URL` | Weaviate gRPC endpoint, including scheme. Defaults to `http://127.0.0.1:50051`. You can also set `WEAVIATE_GRPC_HOST` and `WEAVIATE_GRPC_PORT`. |
-| `WEAVIATE_API_KEY` | Weaviate bearer token, where required |
-| `BIND_ADDR` | Defaults to `127.0.0.1:8000` |
-| `RUST_LOG` | Defaults to `rust_public_agent=info`. Set `rust_public_agent=debug` to include model attempt and routing details. |
+| `WEAVIATE_API_KEY`  | Weaviate bearer token, where required                                                                                                                 |
+| `BIND_ADDR`         | Defaults to `127.0.0.1:8000`                                                                                                                        |
+| `RUST_LOG`          | Defaults to `rust_public_agent=info`. Set `rust_public_agent=debug` to include model attempt and routing details.                                 |
 
 Use a development database for the first run. Startup applies [the conversation migration](migrations/202612140001_public_agent.sql). The product tables and vector collection are populated by the existing rust ingestion pipeline. Run this service behind the existing rust server, which supplies the session and user identity.
 

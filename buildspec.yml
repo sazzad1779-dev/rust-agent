@@ -1,0 +1,20 @@
+
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      rust: 1.99
+    commands:
+      - rustup toolchain install 1.100.1 --profile minimal
+  build:
+    commands:
+      - cargo +1.100.1 build --locked --release
+      - mkdir -p deploy
+      - cp target/release/sevensix-public-agent scripts/deploy-ec2.sh deploy/
+
+artifacts:
+  base-directory: deploy
+  files:
+    - sevensix-public-agent
+    - deploy-ec2.sh
