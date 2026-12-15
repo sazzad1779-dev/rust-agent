@@ -73,17 +73,21 @@ impl History {
 }
 
 pub async fn load(db: &PgPool, key: &Conversation) -> Result<History> {
-    let mut turns: Vec<Turn> = sqlx::query_as(
-        "SELECT turn_number, question, answer, general_only FROM public_agent.turns
-         WHERE user_id = $1 AND session_id = $2 ORDER BY turn_number DESC LIMIT $3",
-    )
-    .bind(&key.user_id)
-    .bind(&key.session_id)
-    .bind(RECENT_TURNS)
-    .fetch_all(db)
-    .await?;
+    // The recent turns and the summary are independent, so fetch them concurrently.
+    let (turns, summary) = tokio::join!(
+        sqlx::query_as::<_, Turn>(
+            "SELECT turn_number, question, answer, general_only FROM public_agent.turns
+             WHERE user_id = $1 AND session_id = $2 ORDER BY turn_number DESC LIMIT $3",
+        )
+        .bind(&key.user_id)
+        .bind(&key.session_id)
+        .bind(RECENT_TURNS)
+        .fetch_all(db),
+        summary(db, key),
+    );
+    let mut turns = turns?;
     turns.reverse();
-    let summary = summary(db, key).await.unwrap_or_else(|error| {
+    let summary = summary.unwrap_or_else(|error| {
         tracing::warn!(%error, "Could not load conversation summary");
         None
     });

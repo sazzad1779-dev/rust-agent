@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::Result;
-use futures_util::{StreamExt, stream};
+use futures_util::future;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -61,6 +61,14 @@ pub struct Reply {
     pub title: Option<String>,
     pub email_actions: Option<Vec<EmailAction>>,
     pub usage: Usage,
+}
+
+#[derive(Serialize)]
+struct Answer {
+    turn_number: i64,
+    content: String,
+    sources: Vec<Source>,
+    sole_general: bool,
 }
 
 #[derive(Serialize)]
@@ -123,24 +131,73 @@ impl Agent {
             user_id: query.user_id,
             session_id: query.session_id,
         };
+        // Title and email detection depend only on the original question, so they run
+        // alongside the main pipeline instead of after the answer.
+        let metadata_timeout = std::time::Duration::from_secs(12);
+        let metadata = async {
+            let (title, email_actions) = tokio::join!(
+                tokio::time::timeout(
+                    metadata_timeout,
+                    self.title(&query.question, query.initial, &meter)
+                ),
+                tokio::time::timeout(
+                    metadata_timeout,
+                    self.email_actions(&query.question, &meter)
+                ),
+            );
+            Ok::<_, anyhow::Error>((title.unwrap_or_default(), email_actions.unwrap_or_default()))
+        };
+        // try_join drops the metadata work as soon as the main pipeline fails.
+        let (answer, (title, email_actions)) = tokio::try_join!(
+            self.respond(&query.question, query.thinking_mode, &key, &meter, events),
+            metadata,
+        )?;
+        memory::save(
+            &self.db,
+            &key,
+            answer.turn_number,
+            &query.question,
+            &answer.content,
+            answer.sole_general,
+        )
+        .await?;
+        self.schedule_summary(key, answer.turn_number);
+        trace.output(&answer.content);
+        Ok(Reply {
+            content: answer.content,
+            sources: answer.sources,
+            title,
+            email_actions,
+            usage: meter.read(),
+        })
+    }
+
+    async fn respond(
+        &self,
+        question: &str,
+        mode: ThinkingMode,
+        key: &Conversation,
+        meter: &Meter,
+        events: &Events,
+    ) -> Result<Answer> {
         events.status("🔍 Analyzing your query...").await;
-        let history = memory::load(&self.db, &key).await?;
+        let history = memory::load(&self.db, key).await?;
         let turn_number = history.next_turn();
         let rewritten = if turn_number == 1 {
-            query.question.clone()
+            question.to_owned()
         } else {
             events.status("📝 Rewriting query...").await;
             let request = Llm::request(
                 &history.prompt(REWRITE),
                 history.messages(3),
-                &query.question,
+                question,
                 "medium",
                 2000,
             );
             self.llm
-                .text("rewrite_query", request, &meter)
+                .text("rewrite_query", request, meter)
                 .await
-                .unwrap_or_else(|_| query.question.clone())
+                .unwrap_or_else(|_| question.to_owned())
         };
         if turn_number > 1 {
             events
@@ -160,7 +217,7 @@ impl Agent {
         );
         let decomposition = self
             .llm
-            .structured::<types::Decomposition>("decompose_intent", request, &meter)
+            .structured::<types::Decomposition>("decompose_intent", request, meter)
             .await
             .ok();
         if let Some(plan) = &decomposition {
@@ -186,19 +243,17 @@ impl Agent {
             let request = Llm::request(GENERAL, Vec::new(), &jobs[0].query, "low", 1024);
             (
                 self.llm
-                    .answer(request, &meter, events, "general_node")
+                    .answer(request, meter, events, "general_node")
                     .await?,
                 Vec::new(),
             )
         } else {
-            let mode = query.thinking_mode;
-            let meter_ref = &meter;
-            let results = stream::iter(jobs.into_iter().map(|job| async move {
-                let evidence = self.branch(&job, mode, meter_ref, events).await;
+            // Every branch runs at once; generation waits for all of them. join_all keeps
+            // the job order, so a slow branch never delays another branch's start.
+            let results = future::join_all(jobs.into_iter().map(|job| async move {
+                let evidence = self.branch(&job, mode, meter, events).await;
                 (job, evidence)
             }))
-            .buffered(4)
-            .collect::<Vec<_>>()
             .await;
             let mut branches: Vec<_> = results.iter().collect();
             branches.sort_by_key(|(job, _)| match job.intent {
@@ -213,7 +268,7 @@ impl Agent {
                 .join("\n\n");
             let input = fill(
                 ANSWER_INPUT,
-                &[("question", &query.question), ("context", &context)],
+                &[("question", question), ("context", &context)],
             );
             events.status("✍️ Generating answer...").await;
             let request = Llm::request(
@@ -225,40 +280,15 @@ impl Agent {
             );
             let answer = self
                 .llm
-                .answer(request, &meter, events, "generate_response_node")
+                .answer(request, meter, events, "generate_response_node")
                 .await?;
             (answer, sources(results))
         };
-        let metadata_timeout = std::time::Duration::from_secs(12);
-        let (title, email_actions) = tokio::join!(
-            tokio::time::timeout(
-                metadata_timeout,
-                self.title(&query.question, query.initial, &meter)
-            ),
-            tokio::time::timeout(
-                metadata_timeout,
-                self.email_actions(&query.question, &meter)
-            ),
-        );
-        let title = title.unwrap_or_default();
-        let email_actions = email_actions.unwrap_or_default();
-        memory::save(
-            &self.db,
-            &key,
+        Ok(Answer {
             turn_number,
-            &query.question,
-            &content,
-            sole_general,
-        )
-        .await?;
-        self.schedule_summary(key, turn_number);
-        trace.output(&content);
-        Ok(Reply {
             content,
             sources,
-            title,
-            email_actions,
-            usage: meter.read(),
+            sole_general,
         })
     }
 
