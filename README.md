@@ -1,6 +1,6 @@
-# SevenSix public agent
+# rust public agent
 
-Rust port of the SevenSix public assistant. It uses Rig with one OpenAI Responses model, PostgreSQL for product records and conversation memory, and the existing Weaviate gRPC collection for hybrid retrieval.
+Rust port of the rust public assistant. It uses Rig with one OpenAI Responses model, PostgreSQL for product records and conversation memory, and the existing Weaviate gRPC collection for hybrid retrieval.
 
 ## Run locally
 
@@ -14,9 +14,9 @@ Install Rust 1.97.1 or later. Set these environment variables before running `ca
 | `WEAVIATE_GRPC_URL` | Weaviate gRPC endpoint, including scheme. Defaults to `http://127.0.0.1:50051`. You can also set `WEAVIATE_GRPC_HOST` and `WEAVIATE_GRPC_PORT`. |
 | `WEAVIATE_API_KEY` | Weaviate bearer token, where required |
 | `BIND_ADDR` | Defaults to `127.0.0.1:8000` |
-| `RUST_LOG` | Defaults to `sevensix_public_agent=info`. Set `sevensix_public_agent=debug` to include model attempt and routing details. |
+| `RUST_LOG` | Defaults to `rust_public_agent=info`. Set `rust_public_agent=debug` to include model attempt and routing details. |
 
-Use a development database for the first run. Startup applies [the conversation migration](migrations/202612140001_public_agent.sql). The product tables and vector collection are populated by the existing SevenSix ingestion pipeline. Run this service behind the existing SevenSix server, which supplies the session and user identity.
+Use a development database for the first run. Startup applies [the conversation migration](migrations/202612140001_public_agent.sql). The product tables and vector collection are populated by the existing rust ingestion pipeline. Run this service behind the existing rust server, which supplies the session and user identity.
 
 ```sh
 curl -N http://127.0.0.1:8000/query/chat_stream \
@@ -26,7 +26,7 @@ curl -N http://127.0.0.1:8000/query/chat_stream \
 
 `POST /query` accepts the same payload and returns JSON. The stream emits answer `token` events, status, tool activity, optional sources, email actions and title, and ends with usage and `done`. A failed turn emits `error`.
 
-Open [the local chat UI](http://127.0.0.1:8000/) after the agent starts. The page shows live progress above the assistant's reply as the agent prepares it. Select **Activity** once the reply starts to review those steps. Follow-up questions stay in the current session until you select **New chat** or reload the page. The existing SevenSix UI can continue to stream through the SevenSix API, which reads the event `type` in the JSON payload.
+Open [the local chat UI](http://127.0.0.1:8000/) after the agent starts. The page shows live progress above the assistant's reply as the agent prepares it. Select **Activity** once the reply starts to review those steps. Follow-up questions stay in the current session until you select **New chat** or reload the page. The existing rust UI can continue to stream through the rust API, which reads the event `type` in the JSON payload.
 
 Each completed reply shows the time from submission to the first answer token, the total elapsed time, total model output tokens across the request, and the estimated model cost in USD. Partial costs cover the calls with reported pricing.
 
@@ -44,12 +44,12 @@ Full capture includes rendered prompts, selected conversation history, retrieval
 
 ## Release package
 
-Run `./scripts/package-release.sh` to build and package for the current Rust host. Pass a Rust target triple to use a different installed target with the appropriate linker. The script writes `dist/sevensix-public-agent-<target>.tar.gz`.
+Run `./scripts/package-release.sh` to build and package for the current Rust host. Pass a Rust target triple to use a different installed target with the appropriate linker. The script writes `dist/rust-public-agent-<target>.tar.gz`.
 
-Unpack the archive on a machine matching the target, export the same service settings, and run the included `sevensix-public-agent` binary (`.exe` on Windows). Rust and Cargo are needed on the build machine only. The binary includes the prompts and migrations and connects to the configured PostgreSQL, Weaviate, OpenAI, and optional Langfuse endpoints.
+Unpack the archive on a machine matching the target, export the same service settings, and run the included `rust-public-agent` binary (`.exe` on Windows). Rust and Cargo are needed on the build machine only. The binary includes the prompts and migrations and connects to the configured PostgreSQL, Weaviate, OpenAI, and optional Langfuse endpoints.
 
-The chat UI is built into the binary and served at `/`. Share the archive for a local demo, or share the existing SevenSix UI URL for a hosted deployment with the agent behind the SevenSix API. Keep the agent's service credentials in its server environment.
+The chat UI is built into the binary and served at `/`. Share the archive for a local demo, or share the existing rust UI URL for a hosted deployment with the agent behind the rust API. Keep the agent's service credentials in its server environment.
 
 ## Check behavior before replacing Python
 
-Run `cargo fmt --check`, `cargo check`, and `cargo test`. Against development services, compare product IDs and source URLs, follow-up rewriting, a mixed product and policy query, hosted company search, and one conversation long enough to trigger a summary. Verify the stream with the existing SevenSix API consumer. The Rust service stores its own conversation turns. Keep active Python sessions on Python until their histories have been imported or their users begin new sessions.
+Run `cargo fmt --check`, `cargo check`, and `cargo test`. Against development services, compare product IDs and source URLs, follow-up rewriting, a mixed product and policy query, hosted company search, and one conversation long enough to trigger a summary. Verify the stream with the existing rust API consumer. The Rust service stores its own conversation turns. Keep active Python sessions on Python until their histories have been imported or their users begin new sessions.
